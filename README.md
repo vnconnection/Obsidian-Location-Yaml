@@ -88,7 +88,7 @@ remain supported.
 ## Commands
 
 - `Assign location to active note` opens the picker for the active Markdown note
-- `Open Statistic Modal` synchronizes usage and displays counts and percentages for the top eight locations and, when more than eight locations are represented, an `Other` segment
+- `Open Statistic Modal` synchronizes usage and displays a ranked horizontal bar list: a summary line with the total assignment count and location count, then one row per location (the top eight plus, when more locations are represented, an `Other (N locations)` row sorted by its aggregated value), each showing the location label (truncated with a tooltip for long labels) and its count with percentage
 
 ## Development
 
