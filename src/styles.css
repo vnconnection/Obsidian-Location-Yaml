@@ -98,141 +98,89 @@
 .location-statistics-modal {
   display: flex;
   flex-direction: column;
-  gap: 1.5rem;
+  gap: 0.9rem;
 }
 
-.location-statistics-chart-section {
-  display: grid;
-  grid-template-columns: minmax(10rem, 13rem) minmax(0, 1fr);
-  align-items: center;
-  gap: 1.5rem;
-}
-
-.location-statistics-donut-wrap {
-  position: relative;
-  width: 100%;
-  max-width: 13rem;
-  margin: 0 auto;
-}
-
-.location-statistics-donut {
-  display: block;
-  width: 100%;
-  height: auto;
-}
-
-.location-statistics-donut-segment {
-  cursor: pointer;
-  pointer-events: stroke;
-  transition: opacity 120ms ease, filter 120ms ease;
-}
-
-.location-statistics-donut-segment:hover,
-.location-statistics-donut-segment:focus {
-  opacity: 0.75;
-  outline: none;
-}
-
-.location-statistics-donut-segment.is-dimmed {
-  opacity: 0.24;
-}
-
-.location-statistics-donut-segment.is-selected {
-  filter: drop-shadow(0 0 0.25rem var(--text-accent));
-}
-
-.location-statistics-donut-center {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  pointer-events: none;
-}
-
-.location-statistics-donut-center strong {
-  font-size: 1.45rem;
-}
-
-.location-statistics-donut-center span,
-.location-statistics-empty {
-  color: var(--text-muted);
-}
-
-.location-statistics-legend {
-  display: flex;
-  flex-direction: column;
-  flex-wrap: wrap;
-  align-items: stretch;
-  gap: 0.45rem;
+.location-statistics-summary {
   margin: 0;
-  padding: 0 0 0 1.35rem;
-}
-
-.location-statistics-legend-item {
-  display: flex;
-  flex: 0 0 auto;
-  align-items: center;
-  gap: 0.7rem !important;
-  width: auto;
-  max-width: 100%;
-  min-width: 0;
-  padding: 0.15rem 0;
+  color: var(--text-muted);
   font-size: var(--font-ui-small);
-  text-align: left;
 }
 
-.location-statistics-legend-item.is-selected {
-  font-weight: 700;
+.location-statistics-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.location-statistics-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1.2fr) minmax(0, 1fr) auto;
+  grid-template-areas: 'swatch label track count';
+  align-items: center;
+  gap: 0.9rem;
+  padding: 0.4rem 0;
+  font-size: var(--font-ui-small);
+  --location-statistics-color: var(--text-accent);
+}
+
+.location-statistics-row + .location-statistics-row {
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+.location-statistics-row--other .location-statistics-label,
+.location-statistics-row--other .location-statistics-swatch {
+  color: var(--text-muted);
+  opacity: 0.75;
 }
 
 .location-statistics-swatch {
-  width: 0.65rem;
-  height: 0.65rem;
+  grid-area: swatch;
+  width: 0.55rem;
+  height: 0.55rem;
   border-radius: 50%;
   background: var(--location-statistics-color);
 }
 
-.location-statistics-legend-label {
-  display: inline-block;
+.location-statistics-label {
+  grid-area: label;
   overflow: hidden;
-  flex: 1 1 auto;
   min-width: 0;
   color: var(--text-normal);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.location-statistics-legend-count {
-  display: inline-block;
-  flex: 0 0 auto;
-  margin-left: 0.6rem !important;
-  padding: 0.12rem 0.4rem;
+.location-statistics-track {
+  grid-area: track;
+  height: 0.9rem;
+  border-radius: 0.3rem;
+  background: color-mix(in srgb, var(--location-statistics-color) 10%, transparent);
+  overflow: hidden;
+}
+
+.location-statistics-bar {
+  height: 100%;
+  border-radius: 0.3rem;
+  background: var(--location-statistics-color);
+}
+
+.location-statistics-count {
+  grid-area: count;
+  justify-self: end;
+  padding: 0.12rem 0.5rem;
   border-radius: 999px;
-  background: var(--background-modifier-border);
-  color: var(--text-accent) !important;
+  background: color-mix(in srgb, var(--text-accent) 12%, transparent);
+  color: var(--text-accent);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
-.location-statistics-reset {
-  justify-self: start;
-  margin-top: 0.35rem;
-}
-
 .location-statistics-empty {
   margin: 0;
-}
-
-@media (max-width: 600px) {
-  .location-statistics-chart-section {
-    grid-template-columns: 1fr;
-  }
-
-  .location-statistics-donut-wrap {
-    max-width: 11rem;
-  }
+  color: var(--text-muted);
 }
 
 .location-manage-modal {
