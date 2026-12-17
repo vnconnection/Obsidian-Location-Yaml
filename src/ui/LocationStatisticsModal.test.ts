@@ -7,60 +7,26 @@ function getText(element: MockElement): string {
   return [element.textContent, ...element.children.map((child) => getText(child))].join(' ');
 }
 
-function findButtonMatch(element: MockElement, text: string): MockElement | null {
-  if (element.tagName === 'button' && getText(element).includes(text)) {
-    return element;
+function allByClass(element: MockElement, className: string): MockElement[] {
+  const matches: MockElement[] = [];
+  if (element.hasClass(className)) {
+    matches.push(element);
   }
 
   for (const child of element.children) {
-    const match = findButtonMatch(child, text);
-    if (match) {
-      return match;
-    }
+    matches.push(...allByClass(child, className));
   }
 
-  return null;
-}
-
-function findButton(element: MockElement, text: string): MockElement {
-  const match = findButtonMatch(element, text);
-  if (match) {
-    return match;
-  }
-
-  throw new Error(`Button not found: ${text}`);
-}
-
-function findElementWithText(element: MockElement, text: string): MockElement {
-  if (element.tagName === 'li' && getText(element).includes(text)) {
-    return element;
-  }
-
-  for (const child of element.children) {
-    try {
-      return findElementWithText(child, text);
-    } catch {
-      continue;
-    }
-  }
-
-  throw new Error(`Element not found: ${text}`);
+  return matches;
 }
 
 function findByClass(element: MockElement, className: string): MockElement {
-  if (element.hasClass(className)) {
-    return element;
+  const match = allByClass(element, className)[0];
+  if (match === undefined) {
+    throw new Error(`Element not found: ${className}`);
   }
 
-  for (const child of element.children) {
-    try {
-      return findByClass(child, className);
-    } catch {
-      continue;
-    }
-  }
-
-  throw new Error(`Element not found: ${className}`);
+  return match;
 }
 
 function buildStatistics(count: number): LocationUsageStatistic[] {
@@ -76,52 +42,87 @@ function buildStatistics(count: number): LocationUsageStatistic[] {
 }
 
 describe('LocationStatisticsModal', () => {
-  it('renders the top eight locations and an Other segment with percentages', () => {
+  it('renders a summary line with the total and location count', () => {
     const modal = new LocationStatisticsModal(new App(), buildStatistics(10));
     modal.onOpen();
 
-    const text = getText(modal.contentEl);
-    expect(text).toContain('Location 08');
-    expect(text).toContain('Other');
-    expect(text).toContain('55 location assignments');
-    expect(text).toContain('18.2%');
+    expect(getText(modal.contentEl)).toContain('55 location assignments across 10 locations');
   });
 
-  it('renders a non-interactive unordered list', () => {
+  it('renders one row per visible entry with count and percentage', () => {
     const modal = new LocationStatisticsModal(new App(), buildStatistics(10));
     modal.onOpen();
 
-    expect(() => findButton(modal.contentEl, 'Other')).toThrow();
-
-    const otherItem = findElementWithText(modal.contentEl, 'Other');
-    expect(otherItem.hasClass('location-statistics-legend-item')).toBe(true);
+    const rows = allByClass(modal.contentEl, 'location-statistics-row');
+    expect(rows).toHaveLength(9);
+    expect(getText(rows[0])).toContain('Location 01');
+    expect(getText(rows[0])).toContain('10 (18.2%)');
   });
 
-  it('shows the selected location when a donut segment is clicked', () => {
-    const modal = new LocationStatisticsModal(new App(), buildStatistics(3));
+  it('labels the Other row with the grouped location count', () => {
+    const modal = new LocationStatisticsModal(new App(), buildStatistics(10));
     modal.onOpen();
 
-    findByClass(modal.contentEl, 'location-statistics-donut-segment').click();
+    expect(getText(modal.contentEl)).toContain('Other (2 locations)');
 
-    expect(findElementWithText(modal.contentEl, 'Location 01').hasClass('is-selected')).toBe(true);
-    expect(findElementWithText(modal.contentEl, 'Location 02').hasClass('is-selected')).toBe(false);
+    const otherRow = allByClass(modal.contentEl, 'location-statistics-row').find((row) =>
+      getText(row).includes('Other'),
+    );
+    expect(otherRow?.hasClass('location-statistics-row--other')).toBe(true);
   });
 
-  it('labels SVG segments as location assignments', () => {
-    const modal = new LocationStatisticsModal(new App(), buildStatistics(2));
+  it('scales bars against the largest visible entry', () => {
+    const modal = new LocationStatisticsModal(new App(), buildStatistics(10));
     modal.onOpen();
 
-    const segment = findByClass(modal.contentEl, 'location-statistics-donut-segment');
+    const rows = allByClass(modal.contentEl, 'location-statistics-row');
+    const firstBar = findByClass(rows[0], 'location-statistics-bar');
+    const otherRow = rows.find((row) => getText(row).includes('Other'));
+    const otherBar = findByClass(otherRow ?? rows[0], 'location-statistics-bar');
 
-    expect(segment.style['aria-label']).toContain('location assignments');
-    expect(segment.style['aria-label']).not.toContain('notes');
+    expect(firstBar.style['style']).toContain('width: 100%');
+    expect(otherBar.style['style']).toContain('width: 30%');
   });
 
-  it('does not render the table', () => {
-    const modal = new LocationStatisticsModal(new App(), buildStatistics(11));
+  it('sorts Other by its aggregated value', () => {
+    const statistics: LocationUsageStatistic[] = [
+      { locationId: 'location-1', label: 'Location 01', count: 50 },
+      { locationId: 'location-2', label: 'Location 02', count: 1 },
+      { locationId: 'location-3', label: 'Location 03', count: 1 },
+      { locationId: 'location-4', label: 'Location 04', count: 1 },
+      { locationId: 'location-5', label: 'Location 05', count: 1 },
+      { locationId: 'location-6', label: 'Location 06', count: 1 },
+      { locationId: 'location-7', label: 'Location 07', count: 1 },
+      { locationId: 'location-8', label: 'Location 08', count: 1 },
+      { locationId: 'location-9', label: 'Location 09', count: 20 },
+      { locationId: 'location-10', label: 'Location 10', count: 20 },
+    ];
+    const modal = new LocationStatisticsModal(new App(), statistics);
     modal.onOpen();
 
-    expect(() => findByClass(modal.contentEl, 'location-statistics-table')).toThrow();
+    const rowLabels = allByClass(modal.contentEl, 'location-statistics-row').map((row) =>
+      getText(findByClass(row, 'location-statistics-label')).trim(),
+    );
+    expect(rowLabels.slice(0, 4)).toEqual(['Location 01', 'Location 09', 'Location 10', 'Other (2 locations)']);
+  });
+
+  it('renders no Other row for at most eight locations', () => {
+    const modal = new LocationStatisticsModal(new App(), buildStatistics(8));
+    modal.onOpen();
+
+    expect(allByClass(modal.contentEl, 'location-statistics-row')).toHaveLength(8);
+    expect(getText(modal.contentEl)).not.toContain('Other');
+  });
+
+  it('keeps the label tooltip on the full label', () => {
+    const modal = new LocationStatisticsModal(
+      new App(),
+      [{ locationId: 'home', label: 'Bratislava, Vazovova 14, Jazyková škola Slovákov', count: 4 }],
+    );
+    modal.onOpen();
+
+    const label = findByClass(modal.contentEl, 'location-statistics-label');
+    expect(label.style['title']).toBe('Bratislava, Vazovova 14, Jazyková škola Slovákov');
   });
 
   it('renders an empty state without location usage', () => {
@@ -129,5 +130,16 @@ describe('LocationStatisticsModal', () => {
     modal.onOpen();
 
     expect(getText(modal.contentEl)).toContain('No notes with a location yet.');
+  });
+
+  it('renders a single location without plural s', () => {
+    const modal = new LocationStatisticsModal(
+      new App(),
+      [{ locationId: 'home', label: 'Home', count: 1 }],
+    );
+    modal.onOpen();
+
+    expect(getText(modal.contentEl)).toContain('1 location assignment across 1 location');
+    expect(findByClass(modal.contentEl, 'location-statistics-count').textContent).toBe('1 (100%)');
   });
 });
