@@ -13,6 +13,8 @@ function formatNoteCount(noteCount: number): string {
 }
 
 export class LocationManageModal extends Modal {
+  private persistenceError: string | null = null;
+
   constructor(
     app: App,
     private readonly getLocations: ManagedLocationsProvider,
@@ -42,6 +44,13 @@ export class LocationManageModal extends Modal {
       text: 'Locations with zero notes can be removed. Removing a location does not edit notes; a location still written in any note returns on the next vault sync.',
       cls: 'location-manage-hint',
     });
+
+    if (this.persistenceError !== null) {
+      this.contentEl.createEl('p', {
+        text: this.persistenceError,
+        cls: 'location-manage-error',
+      });
+    }
 
     const actionsEl = this.contentEl.createDiv({ cls: 'location-manage-actions' });
     const removeUnusedButtonEl = actionsEl.createEl('button', {
@@ -98,8 +107,18 @@ export class LocationManageModal extends Modal {
   }
 
   private async removeLocations(locationIds: string[]): Promise<void> {
+    this.persistenceError = null;
+
     for (const locationId of locationIds) {
-      await this.onRemove(locationId);
+      try {
+        await this.onRemove(locationId);
+      } catch {
+        // The store may already hold the in-memory removal; the next vault
+        // sync persists pending changes. Stop and surface the failure so the
+        // bulk operation never stops silently.
+        this.persistenceError = 'Unable to save the plugin data. The removal was not persisted; retry or wait for the next vault sync.';
+        break;
+      }
     }
 
     this.render();

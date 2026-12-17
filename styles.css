@@ -311,3 +311,9 @@
 .location-manage-remove {
   flex: 0 0 auto;
 }
+
+.location-manage-error {
+  margin: 0;
+  color: var(--text-error);
+  font-size: var(--font-ui-small);
+}

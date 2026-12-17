@@ -116,6 +116,22 @@ describe('LocationManageModal', () => {
     expect(onRemove).toHaveBeenCalledOnce();
   });
 
+  it('surfaces a persistence failure instead of rejecting silently', async () => {
+    const onRemove = vi.fn(async () => {
+      throw new Error('save failed');
+    });
+    const modal = new LocationManageModal(new App(), buildLocations, onRemove);
+    modal.onOpen();
+
+    findByAttr(modal.contentEl, 'data-location-id', 'location-gamma').click();
+    await vi.waitFor(() => {
+      expect(getText(modal.contentEl)).toContain('Unable to save the plugin data');
+    });
+
+    expect(onRemove).toHaveBeenCalledOnce();
+    expect(findByClass(modal.contentEl, 'location-manage-error').hasClass('location-manage-error')).toBe(true);
+  });
+
   it('closes from the Done button', () => {
     const modal = new LocationManageModal(new App(), buildLocations, () => undefined);
     modal.onOpen();
