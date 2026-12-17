@@ -1,11 +1,26 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Notice } from 'obsidian';
+import { Notice, type MockElement } from 'obsidian';
 import ObsidianLocationPlugin from './main';
 import { NewNoteCoordinator } from './services/NewNoteCoordinator';
 import { LocationStore } from './services/LocationStore';
 import { LocationVaultSyncService } from './services/LocationVaultSyncService';
 import { LocationStatisticsModal } from './ui/LocationStatisticsModal';
 import { LocationManageModal } from './ui/LocationManageModal';
+
+function findByClass(element: MockElement, className: string): MockElement | null {
+  if (element.hasClass(className)) {
+    return element;
+  }
+
+  for (const child of element.children) {
+    const match = findByClass(child, className);
+    if (match) {
+      return match;
+    }
+  }
+
+  return null;
+}
 
 describe('ObsidianLocationPlugin', () => {
   beforeEach(() => {
@@ -32,7 +47,7 @@ describe('ObsidianLocationPlugin', () => {
   });
 
   it('synchronizes before opening the statistics modal', async () => {
-    const syncNow = vi.spyOn(LocationVaultSyncService.prototype, 'syncNow').mockResolvedValue();
+    const syncNow = vi.spyOn(LocationVaultSyncService.prototype, 'syncNow').mockResolvedValue(true);
     const open = vi.spyOn(LocationStatisticsModal.prototype, 'open').mockImplementation(() => undefined);
     const plugin = new ObsidianLocationPlugin();
     await plugin.onload();
@@ -56,7 +71,7 @@ describe('ObsidianLocationPlugin', () => {
   });
 
   it('synchronizes before opening the manage locations modal', async () => {
-    const syncNow = vi.spyOn(LocationVaultSyncService.prototype, 'syncNow').mockResolvedValue();
+    const syncNow = vi.spyOn(LocationVaultSyncService.prototype, 'syncNow').mockResolvedValue(true);
     const open = vi.spyOn(LocationManageModal.prototype, 'open').mockImplementation(() => undefined);
     const plugin = new ObsidianLocationPlugin();
     await plugin.onload();
@@ -76,7 +91,46 @@ describe('ObsidianLocationPlugin', () => {
     await plugin.executeCommand('manage-locations');
 
     expect(open).not.toHaveBeenCalled();
-    expect(Notice.history.at(-1)?.message).toBe('Unable to synchronize locations from the vault.');
+    expect(Notice.history.at(-1)?.message).toBe('Unable to confirm current location data from the vault.');
+  });
+
+  it('does not open the manage locations modal when the sync skipped reconciliation', async () => {
+    vi.spyOn(LocationVaultSyncService.prototype, 'syncNow').mockResolvedValue(false);
+    const open = vi.spyOn(LocationManageModal.prototype, 'open').mockImplementation(() => undefined);
+    const plugin = new ObsidianLocationPlugin();
+    await plugin.onload();
+
+    await plugin.executeCommand('manage-locations');
+
+    expect(open).not.toHaveBeenCalled();
+    expect(Notice.history.at(-1)?.message).toBe('Unable to confirm current location data from the vault.');
+  });
+
+  it('stops location removal mutations after the plugin unloads', async () => {
+    vi.spyOn(LocationVaultSyncService.prototype, 'syncNow').mockResolvedValue(true);
+    const plugin = new ObsidianLocationPlugin();
+    await plugin.onload();
+
+    await plugin.executeCommand('manage-locations');
+
+    const pluginInternals = plugin as unknown as { manageLocationsModal: LocationManageModal | null };
+    const manageModal = pluginInternals.manageLocationsModal;
+    if (!manageModal) {
+      throw new Error('Manage locations modal was not opened');
+    }
+
+    const removeButtonEl = findByClass(manageModal.contentEl, 'location-manage-remove');
+    if (!removeButtonEl) {
+      throw new Error('Remove button was not rendered');
+    }
+
+    const removeLocation = vi.spyOn(LocationStore.prototype, 'removeLocation');
+
+    plugin.onunload();
+    removeButtonEl.click();
+    await Promise.resolve();
+
+    expect(removeLocation).not.toHaveBeenCalled();
   });
 
   it('debounces metadata events and reports background sync failures', async () => {
@@ -101,7 +155,7 @@ describe('ObsidianLocationPlugin', () => {
     const syncNow = vi
       .spyOn(LocationVaultSyncService.prototype, 'syncNow')
       .mockRejectedValueOnce(new Error('initial sync failed'))
-      .mockResolvedValueOnce();
+      .mockResolvedValueOnce(true);
     const markReady = vi.spyOn(NewNoteCoordinator.prototype, 'markReady');
     const plugin = new ObsidianLocationPlugin();
     await plugin.onload();
@@ -124,7 +178,7 @@ describe('ObsidianLocationPlugin', () => {
 
   it('retries initial sync when metadata cache is still unresolved', async () => {
     vi.useFakeTimers();
-    const syncNow = vi.spyOn(LocationVaultSyncService.prototype, 'syncNow').mockResolvedValue();
+    const syncNow = vi.spyOn(LocationVaultSyncService.prototype, 'syncNow').mockResolvedValue(true);
     const markReady = vi.spyOn(NewNoteCoordinator.prototype, 'markReady');
     const plugin = new ObsidianLocationPlugin();
     await plugin.onload();

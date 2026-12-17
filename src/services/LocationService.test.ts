@@ -99,7 +99,9 @@ describe('LocationService', () => {
     );
     const targetFile = await app.vault.create('Notes/target.md', '# Target');
     const syncService = new LocationVaultSyncService(app, store);
-    syncBeforePrompt.mockImplementation(() => syncService.syncNow());
+    syncBeforePrompt.mockImplementation(async () => {
+      await syncService.syncNow();
+    });
     await syncService.syncNow();
 
     await app.vault.modify(

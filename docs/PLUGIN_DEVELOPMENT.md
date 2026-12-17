@@ -47,6 +47,14 @@ repository the relevant precondition includes plugin metadata such as
 - Existing note frontmatter is not rewritten by synchronization.
 - A metadata change, vault create, delete, or rename schedules a debounced sync;
   the statistics command performs an immediate sync.
+- Manual synchronization reports whether a vault snapshot was actually
+  reconciled: `LocationVaultSyncService.syncNow()` resolves `true` only after
+  reconciliation and `false` when the scan was skipped (unresolved metadata
+  cache, metadata wait timeout, or disposal). Actions that mutate persisted
+  state from counts — the `manage-locations` command — must refuse to run when
+  reconciliation was skipped, because stale counts can classify a still-used
+  location as unused. Its removal callbacks verify the plugin lifecycle before
+  each mutation, and `onunload()` closes the manage modal.
 - Before an automatic or manual picker is opened, the service performs an
   immediate sync. After a vault modification it waits for the corresponding
   `metadataCache.changed` event, so a prompt does not use a stale metadata

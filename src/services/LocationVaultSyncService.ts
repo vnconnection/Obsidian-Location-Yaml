@@ -62,7 +62,7 @@ function collectLocationUsage(app: App): VaultLocationUsage[] | null {
 export class LocationVaultSyncService {
   private pendingTimer: ReturnType<typeof setTimeout> | null = null;
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
-  private syncQueue: Promise<void> = Promise.resolve();
+  private syncQueue: Promise<boolean> = Promise.resolve(true);
   private timerGeneration = 0;
   private retryAttempt = 0;
   private persistencePending = false;
@@ -76,9 +76,9 @@ export class LocationVaultSyncService {
     private readonly onError: SyncErrorHandler = () => undefined,
   ) {}
 
-  public syncNow(): Promise<void> {
+  public syncNow(): Promise<boolean> {
     if (this.disposed) {
-      return Promise.resolve();
+      return Promise.resolve(false);
     }
 
     this.invalidateScheduledTimers();
@@ -86,15 +86,15 @@ export class LocationVaultSyncService {
     return this.enqueueSync();
   }
 
-  private enqueueSync(): Promise<void> {
-    const syncTask = this.syncQueue.then(async () => {
+  private enqueueSync(): Promise<boolean> {
+    const syncTask = this.syncQueue.then(async (): Promise<boolean> => {
       if (!await this.waitForPendingMetadata() || this.disposed) {
-        return;
+        return false;
       }
 
       const entries = collectLocationUsage(this.app);
       if (entries === null) {
-        return;
+        return false;
       }
 
       if (this.store.reconcileVaultUsage(entries) || this.store.hasUnsavedChanges()) {
@@ -105,9 +105,11 @@ export class LocationVaultSyncService {
         await this.store.save();
         this.persistencePending = false;
       }
+
+      return true;
     });
 
-    this.syncQueue = syncTask.catch(() => undefined);
+    this.syncQueue = syncTask.catch(() => false);
     return syncTask;
   }
 

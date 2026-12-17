@@ -140,6 +140,19 @@ describe('LocationVaultSyncService', () => {
     expect(getFileCache).toHaveBeenCalled();
   });
 
+  it('reports whether a manual sync reconciled the vault snapshot', async () => {
+    await app.vault.create('Notes/one.md', '---\nlocation: Cafe\n---\n');
+
+    await expect(service.syncNow()).resolves.toBe(true);
+  });
+
+  it('reports false when a manual sync skips an unresolved metadata cache', async () => {
+    await app.vault.create('Notes/one.md', '---\nlocation: Cafe\n---\n');
+    vi.spyOn(app.metadataCache, 'getFileCache').mockReturnValue(null);
+
+    await expect(service.syncNow()).resolves.toBe(false);
+  });
+
   it('persists dirty state on the next sync after a failed save', async () => {
     await app.vault.create('Notes/one.md', '---\nlocation: Cafe\n---\n');
     const originalSave = MemoryAdapter.prototype.save.bind(adapter);

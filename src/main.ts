@@ -6,7 +6,7 @@ import { LocationVaultSyncService } from './services/LocationVaultSyncService';
 import { LocationSettingTab } from './ui/LocationSettingTab';
 import { promptForLocation } from './ui/LocationAssignModal';
 import { LocationStatisticsModal } from './ui/LocationStatisticsModal';
-import { openLocationManageModal } from './ui/LocationManageModal';
+import { openLocationManageModal, type LocationManageModal } from './ui/LocationManageModal';
 import type { LocationData, LocationDataAdapter } from './types';
 
 const INITIAL_SYNC_RETRY_BASE_MS = 1000;
@@ -17,6 +17,7 @@ export default class ObsidianLocationPlugin extends Plugin {
   private locationService!: LocationService;
   private newNoteCoordinator!: NewNoteCoordinator;
   private locationVaultSyncService!: LocationVaultSyncService;
+  private manageLocationsModal: LocationManageModal | null = null;
   private initialSyncStarted = false;
   private initialSyncRetryTimer: ReturnType<typeof setTimeout> | null = null;
   private initialSyncRetryAttempt = 0;
@@ -45,7 +46,9 @@ export default class ObsidianLocationPlugin extends Plugin {
       this.app,
       this.locationStore,
       this.newNoteCoordinator,
-      async () => await this.locationVaultSyncService.syncNow(),
+      async () => {
+        await this.locationVaultSyncService.syncNow();
+      },
       async (context) => await promptForLocation(this.app, context),
     );
 
@@ -219,25 +222,33 @@ export default class ObsidianLocationPlugin extends Plugin {
 
   private async openManageLocationsModal(): Promise<void> {
     const lifecycleGeneration = this.lifecycleGeneration;
+    let reconciled: boolean;
     try {
-      await this.locationVaultSyncService.syncNow();
+      reconciled = await this.locationVaultSyncService.syncNow();
     } catch {
-      if (!this.isLifecycleActive(lifecycleGeneration)) {
-        return;
-      }
-
-      new Notice('Unable to synchronize locations from the vault.', 6000);
-      return;
+      reconciled = false;
     }
 
     if (!this.isLifecycleActive(lifecycleGeneration)) {
       return;
     }
 
-    openLocationManageModal(
+    if (!reconciled) {
+      // A skipped reconciliation leaves usage stale, and stale counts can
+      // classify a location that is still used as unused.
+      new Notice('Unable to confirm current location data from the vault.', 6000);
+      return;
+    }
+
+    this.manageLocationsModal = openLocationManageModal(
       this.app,
       () => this.locationStore.getManagedLocations(),
       async (locationId) => {
+        // A bulk removal awaits saves; stop mutating a disposed plugin instance.
+        if (!this.isLifecycleActive(lifecycleGeneration)) {
+          return;
+        }
+
         this.locationStore.removeLocation(locationId);
         await this.locationStore.save();
       },
@@ -251,6 +262,8 @@ export default class ObsidianLocationPlugin extends Plugin {
       clearTimeout(this.initialSyncRetryTimer);
       this.initialSyncRetryTimer = null;
     }
+    this.manageLocationsModal?.close();
+    this.manageLocationsModal = null;
     this.locationVaultSyncService?.dispose();
     super.onunload();
   }
