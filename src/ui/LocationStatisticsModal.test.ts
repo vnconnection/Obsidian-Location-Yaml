@@ -125,6 +125,23 @@ describe('LocationStatisticsModal', () => {
     expect(label.style['title']).toBe('Bratislava, Vazovova 14, Jazyková škola Slovákov');
   });
 
+  it('toggles full label expansion on click and keyboard activation', () => {
+    const modal = new LocationStatisticsModal(
+      new App(),
+      [{ locationId: 'home', label: 'Bratislava, Vazovova 14, Jazyková škola Slovákov', count: 2 }],
+    );
+    modal.onOpen();
+
+    const label = findByClass(modal.contentEl, 'location-statistics-label');
+    label.click();
+    expect(label.hasClass('location-statistics-label--expanded')).toBe(true);
+    expect(label.style['aria-expanded']).toBe('true');
+
+    label.dispatchEvent({ type: 'keydown', key: 'Enter', preventDefault: () => undefined });
+    expect(label.hasClass('location-statistics-label--expanded')).toBe(false);
+    expect(label.style['aria-expanded']).toBe('false');
+  });
+
   it('renders an empty state without location usage', () => {
     const modal = new LocationStatisticsModal(new App(), []);
     modal.onOpen();

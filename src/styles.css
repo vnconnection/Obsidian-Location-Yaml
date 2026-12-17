@@ -108,8 +108,8 @@
 }
 
 .location-statistics-list {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1.2fr) minmax(0, 1fr) auto;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -117,7 +117,9 @@
 
 .location-statistics-row {
   display: grid;
+  grid-column: 1 / -1;
   grid-template-columns: auto minmax(0, 1.2fr) minmax(0, 1fr) auto;
+  grid-template-columns: subgrid;
   grid-template-areas: 'swatch label track count';
   align-items: center;
   gap: 0.9rem;
@@ -151,6 +153,14 @@
   color: var(--text-normal);
   text-overflow: ellipsis;
   white-space: nowrap;
+  cursor: pointer;
+}
+
+.location-statistics-label.location-statistics-label--expanded {
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .location-statistics-track {
