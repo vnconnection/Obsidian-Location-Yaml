@@ -5,6 +5,7 @@ import { NewNoteCoordinator } from './services/NewNoteCoordinator';
 import { LocationStore } from './services/LocationStore';
 import { LocationVaultSyncService } from './services/LocationVaultSyncService';
 import { LocationStatisticsModal } from './ui/LocationStatisticsModal';
+import { LocationManageModal } from './ui/LocationManageModal';
 
 describe('ObsidianLocationPlugin', () => {
   beforeEach(() => {
@@ -52,6 +53,30 @@ describe('ObsidianLocationPlugin', () => {
 
     expect(open).not.toHaveBeenCalled();
     expect(Notice.history.at(-1)?.message).toBe('Unable to synchronize location statistics.');
+  });
+
+  it('synchronizes before opening the manage locations modal', async () => {
+    const syncNow = vi.spyOn(LocationVaultSyncService.prototype, 'syncNow').mockResolvedValue();
+    const open = vi.spyOn(LocationManageModal.prototype, 'open').mockImplementation(() => undefined);
+    const plugin = new ObsidianLocationPlugin();
+    await plugin.onload();
+
+    await plugin.executeCommand('manage-locations');
+
+    expect(syncNow).toHaveBeenCalledOnce();
+    expect(open).toHaveBeenCalledOnce();
+  });
+
+  it('does not open the manage locations modal when synchronization fails', async () => {
+    vi.spyOn(LocationVaultSyncService.prototype, 'syncNow').mockRejectedValue(new Error('sync failed'));
+    const open = vi.spyOn(LocationManageModal.prototype, 'open').mockImplementation(() => undefined);
+    const plugin = new ObsidianLocationPlugin();
+    await plugin.onload();
+
+    await plugin.executeCommand('manage-locations');
+
+    expect(open).not.toHaveBeenCalled();
+    expect(Notice.history.at(-1)?.message).toBe('Unable to synchronize locations from the vault.');
   });
 
   it('debounces metadata events and reports background sync failures', async () => {

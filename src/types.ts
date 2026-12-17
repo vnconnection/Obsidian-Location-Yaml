@@ -26,6 +26,14 @@ export interface LocationUsageStatistic {
   count: number;
 }
 
+export interface ManagedLocation {
+  locationId: string;
+  label: string;
+  noteCount: number;
+  isDefault: boolean;
+  isPinned: boolean;
+}
+
 export interface LocationSettings {
   defaultLocationId: string;
   pinnedLocationIds: string[];

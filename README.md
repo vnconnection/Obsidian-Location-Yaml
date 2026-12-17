@@ -10,13 +10,19 @@ frontmatter.
 - Synchronizes location usage from Markdown frontmatter into the plugin's `data.json`
 - Writes the selected location to the fixed `location` frontmatter property as a wiki link
 - Reuses normalized existing locations and keeps distinct labels separate
-- Provides commands to assign a location to the active note and open location statistics
+- Provides commands to assign a location to the active note, open location statistics, and manage or remove stored locations
 
 Automatic prompting applies only when the plugin has finished its initial
 startup scan, the option is enabled, and the note is opened within 10 minutes
 of creation. Notes that already contain `location` are not overwritten by this
 automatic flow. The manual assignment command can overwrite the active note's
 existing location.
+
+The **Manage locations** command lists every stored location with its current
+note count and `default`/`pinned` badges. Locations with zero notes can be
+removed individually or in bulk. Removal never edits notes: if a removed
+location is still written in any note's `location` frontmatter, the next vault
+sync restores it.
 
 ## Installation
 

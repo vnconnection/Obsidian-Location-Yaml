@@ -6,6 +6,7 @@ import { LocationVaultSyncService } from './services/LocationVaultSyncService';
 import { LocationSettingTab } from './ui/LocationSettingTab';
 import { promptForLocation } from './ui/LocationAssignModal';
 import { LocationStatisticsModal } from './ui/LocationStatisticsModal';
+import { openLocationManageModal } from './ui/LocationManageModal';
 import type { LocationData, LocationDataAdapter } from './types';
 
 const INITIAL_SYNC_RETRY_BASE_MS = 1000;
@@ -119,6 +120,12 @@ export default class ObsidianLocationPlugin extends Plugin {
       callback: () => this.openStatisticsModal(),
     });
 
+    this.addCommand({
+      id: 'manage-locations',
+      name: 'Manage locations',
+      callback: () => this.openManageLocationsModal(),
+    });
+
     this.addSettingTab(new LocationSettingTab(this.app, this, this.locationStore));
   }
 
@@ -208,6 +215,33 @@ export default class ObsidianLocationPlugin extends Plugin {
     }
 
     new LocationStatisticsModal(this.app, this.locationStore.getUsageStatistics()).open();
+  }
+
+  private async openManageLocationsModal(): Promise<void> {
+    const lifecycleGeneration = this.lifecycleGeneration;
+    try {
+      await this.locationVaultSyncService.syncNow();
+    } catch {
+      if (!this.isLifecycleActive(lifecycleGeneration)) {
+        return;
+      }
+
+      new Notice('Unable to synchronize locations from the vault.', 6000);
+      return;
+    }
+
+    if (!this.isLifecycleActive(lifecycleGeneration)) {
+      return;
+    }
+
+    openLocationManageModal(
+      this.app,
+      () => this.locationStore.getManagedLocations(),
+      async (locationId) => {
+        this.locationStore.removeLocation(locationId);
+        await this.locationStore.save();
+      },
+    );
   }
 
   public override onunload(): void {

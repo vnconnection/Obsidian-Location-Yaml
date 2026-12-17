@@ -56,7 +56,14 @@ repository the relevant precondition includes plugin metadata such as
   and location definitions are persisted plugin state.
 
 `locations` are saved definitions and may retain labels from past assignments.
-`usage` is the current vault-derived snapshot. Recent suggestions are calculated
+`usage` is the current vault-derived snapshot. Explicit removal is the only
+pruning path: `LocationStore.removeLocation` deletes a definition with its
+usage record and clears `defaultLocationId`/`pinnedLocationIds` references, and
+it is invoked exclusively from user action in `LocationManageModal` (the
+`manage-locations` command), which also re-syncs the vault before listing.
+Because `usage` mirrors the vault, a removed label that is still present in any
+note is re-added by the next `reconcileVaultUsage` run; removal therefore never
+requires rewriting note frontmatter. Recent suggestions are calculated
 from current usage; saved definitions remain available as known locations. This
 separation must not be silently replaced with destructive pruning.
 

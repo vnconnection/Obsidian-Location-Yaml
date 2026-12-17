@@ -452,4 +452,51 @@ describe('LocationStore', () => {
 
     expect(store.getPinnedLocations().map((location) => location.label)).toEqual(['Cafe']);
   });
+
+  it('reports managed locations with note counts and default/pinned flags', () => {
+    store.reconcileVaultUsage([{ label: 'Cafe', count: 2 }]);
+
+    expect(store.getManagedLocations()).toEqual([
+      expect.objectContaining({ label: 'Cafe', noteCount: 2, isDefault: false, isPinned: false }),
+      expect.objectContaining({ label: 'Home', noteCount: 0, isDefault: false, isPinned: true }),
+      expect.objectContaining({ label: 'Office', noteCount: 0, isDefault: true, isPinned: false }),
+    ]);
+  });
+
+  it('removes a location with its usage, default, and pinned references', () => {
+    const cafeLocation = store.resolveLocationInput('Cafe');
+    expect(cafeLocation).not.toBeNull();
+    if (!cafeLocation) {
+      return;
+    }
+
+    store.commitLocation(cafeLocation);
+    expect(store.getManagedLocations().map((entry) => entry.label)).toEqual(['Cafe', 'Home', 'Office']);
+
+    expect(store.removeLocation(cafeLocation.id)).toBe(true);
+    expect(store.removeLocation(cafeLocation.id)).toBe(false);
+
+    expect(store.getKnownLocations().map((location) => location.label)).toEqual(['Home', 'Office']);
+    expect(store.getUsageStatistics()).toEqual([]);
+    expect(store.getPinnedLocations()).toEqual([]);
+
+    expect(store.removeLocation('location-office')).toBe(true);
+    expect(store.getSettings().defaultLocationId).toBe('');
+  });
+
+  it('restores a removed location when the vault still references it', () => {
+    const cafeLocation = store.resolveLocationInput('Cafe');
+    expect(cafeLocation).not.toBeNull();
+    if (!cafeLocation) {
+      return;
+    }
+
+    store.commitLocation(cafeLocation);
+    expect(store.removeLocation(cafeLocation.id)).toBe(true);
+
+    store.reconcileVaultUsage([{ label: 'Cafe', count: 1 }]);
+
+    expect(store.getKnownLocations().map((location) => location.label)).toContain('Cafe');
+    expect(store.getUsageStatistics().map((entry) => entry.count)).toContain(1);
+  });
 });

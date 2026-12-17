@@ -7,6 +7,7 @@ import type {
   LocationSettings,
   LocationUsage,
   LocationUsageStatistic,
+  ManagedLocation,
   VaultLocationUsage,
 } from '../types';
 import {
@@ -420,6 +421,40 @@ export class LocationStore {
       })
       .filter((entry): entry is LocationUsageStatistic => entry !== null)
       .sort((left, right) => right.count - left.count || left.label.localeCompare(right.label));
+  }
+
+  public getManagedLocations(): ManagedLocation[] {
+    const usageCountByLocationId = new Map(
+      this.data.usage.map((usageEntry) => [usageEntry.locationId, usageEntry.count]),
+    );
+
+    return [...this.data.locations]
+      .sort((left, right) => left.label.localeCompare(right.label))
+      .map((location) => ({
+        locationId: location.id,
+        label: location.label,
+        noteCount: usageCountByLocationId.get(location.id) ?? 0,
+        isDefault: location.id === this.data.settings.defaultLocationId,
+        isPinned: this.data.settings.pinnedLocationIds.includes(location.id),
+      }));
+  }
+
+  public removeLocation(locationId: string): boolean {
+    const location = this.getLocationById(locationId);
+    if (!location) {
+      return false;
+    }
+
+    this.data.locations = this.data.locations.filter((candidate) => candidate.id !== locationId);
+    this.data.usage = this.data.usage.filter((usageEntry) => usageEntry.locationId !== locationId);
+    if (this.data.settings.defaultLocationId === locationId) {
+      this.data.settings.defaultLocationId = '';
+    }
+    this.data.settings.pinnedLocationIds = this.data.settings.pinnedLocationIds.filter(
+      (candidateId) => candidateId !== locationId,
+    );
+    this.markChanged();
+    return true;
   }
 
   public getPromptContext(filePath: string): LocationPromptContext {
