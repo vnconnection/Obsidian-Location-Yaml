@@ -15,6 +15,12 @@ const ROW_COLORS = [
 ];
 const OTHER_COLOR = 'var(--text-muted)';
 
+interface ExpandableLabelElement {
+  toggleClass: (className: string) => unknown;
+  setAttribute: (name: string, value: string) => void;
+  hasClass: (className: string) => boolean;
+}
+
 interface RowSegment {
   key: string;
   label: string;
@@ -87,10 +93,18 @@ export class LocationStatisticsModal extends Modal {
         attr: { style: `--location-statistics-color: ${segment.color};` },
       });
       rowEl.createSpan({ cls: 'location-statistics-swatch' });
-      rowEl.createSpan({
+      const labelEl = rowEl.createSpan({
         cls: 'location-statistics-label',
         text: segment.label,
-        attr: { title: segment.label },
+        attr: { title: segment.label, tabindex: '0', role: 'button', 'aria-expanded': 'false' },
+      });
+      labelEl.addEventListener('click', () => this.toggleLabelExpansion(labelEl));
+      labelEl.addEventListener('keydown', (event: unknown) => {
+        const keyEvent = event as KeyboardEvent;
+        if (keyEvent.key === 'Enter' || keyEvent.key === ' ') {
+          keyEvent.preventDefault();
+          this.toggleLabelExpansion(labelEl);
+        }
       });
       const trackEl = rowEl.createDiv({ cls: 'location-statistics-track' });
       trackEl.createDiv({
@@ -102,6 +116,11 @@ export class LocationStatisticsModal extends Modal {
         text: `${String(segment.count)} (${formatPercentage(segment.count, total)})`,
       });
     }
+  }
+
+  private toggleLabelExpansion(labelEl: ExpandableLabelElement): void {
+    labelEl.toggleClass('location-statistics-label--expanded');
+    labelEl.setAttribute('aria-expanded', String(labelEl.hasClass('location-statistics-label--expanded')));
   }
 
   private getRowSegments(): RowSegment[] {
